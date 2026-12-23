@@ -1,6 +1,6 @@
 (() => {
 "use strict";
-const C=window.STORE_CONFIG, client=new Appwrite.Client().setEndpoint(C.endpoint).setProject(C.projectId);
+const C=window.STORE_CONFIG, client=new Appwrite.Client().setEndpoint(C.endpoint).setProject(C.projectId).setCookieFallback("localStorage");
 const account=new Appwrite.Account(client), db=new Appwrite.TablesDB(client), storage=new Appwrite.Storage(client);
 const $=id=>document.getElementById(id);let cache=[],currentOrder=null;
 const esc=v=>String(v??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
