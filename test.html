@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<body style="padding:20px;font-size:18px;line-height:1.8">
+<h2>فحص المتجر</h2>
+<div id="out">جارٍ الفحص...</div>
+<script>
+window.onerror = (m,s,l) => {
+  document.getElementById('out').innerText = 'خطأ JS: ' + m + ' (سطر ' + l + ')';
+};
+</script>
+<script src="https://cdn.jsdelivr.net/npm/appwrite"></script>
+<script>
+(async () => {
+  const out = document.getElementById('out');
+  if (typeof Appwrite === 'undefined') {
+    out.innerText = '❌ مكتبة Appwrite لم تتحمل (محجوبة أو الرابط خطأ)';
+    return;
+  }
+  out.innerText = '✅ تم تحميل المكتبة.\nTablesDB: ' + (typeof Appwrite.TablesDB) + '\nجارٍ جلب المنتجات...';
+  try {
+    const c = new Appwrite.Client()
+      .setEndpoint('https://fra.cloud.appwrite.io/v1')
+      .setProject('6b231cb5001f581124f3');
+    const db = new Appwrite.TablesDB(c);
+    const r = await db.listRows({
+      databaseId: '6b2432150010cbad5b3e',
+      tableId: '6b2434ed000ad759a9dc'
+    });
+    out.innerText += '\n✅ نجح الاتصال! عدد المنتجات: ' + (r.rows ? r.rows.length : 0);
+  } catch (e) {
+    out.innerText += '\n❌ فشل الاتصال: ' + (e.message || e);
+  }
+})();
+</script>
+</body></html>
