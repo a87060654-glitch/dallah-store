@@ -1,7 +1,7 @@
 (() => {
 "use strict";
 const C = window.STORE_CONFIG;
-const client = new Appwrite.Client().setEndpoint(C.endpoint).setProject(C.projectId);
+const client = new Appwrite.Client().setEndpoint(C.endpoint).setProject(C.projectId).setCookieFallback("localStorage");
 const db = new Appwrite.TablesDB(client);
 let products=[], cart=[], filter="الكل", busy=false;
 const $=id=>document.getElementById(id);
