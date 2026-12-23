@@ -6,6 +6,6 @@ window.STORE_CONFIG = {
   productsTableId: "6b2434ed000ad759a9dc",
   ordersTableId: "6b243cd2001479119186",
   orderItemsTableId: "6b243f05002d48d4705f",
-  bucketId: "ضع_معرف_مخزن_الصور_هنا",
+  bucketId: "6b2afe63003bff317c3e",
   whatsappNumber: "966538833168"
 };
