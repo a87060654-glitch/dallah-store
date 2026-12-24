@@ -29,5 +29,53 @@ async function viewOrder(id){currentOrder=id;$("orderInfo").textContent="جار�
 $("orderClose").onclick=()=>$("orderModal").classList.remove("show");
 $("saveStatus").onclick=async()=>{if(!currentOrder)return;try{await db.updateRow({databaseId:C.databaseId,tableId:C.ordersTableId,rowId:currentOrder,data:{status:$("orderStatus").value}});msg("تم تحديث الحالة",true);$("orderModal").classList.remove("show");loadOrders()}catch(e){msg("تعذر تحديث حالة الطلب")}};
 document.querySelectorAll(".modal").forEach(m=>m.addEventListener("click",e=>{if(e.target===m)m.classList.remove("show")}));
-session();
+// ===== إشعارات الطلبات الجديدة المباشرة =====
+if ("Notification" in window && Notification.permission === "default") {
+  Notification.requestPermission();
+}
+
+function beep() {
+  try {
+    const ctx = new (window.AudioContext || window.webkitAudioContext)();
+    const osc = ctx.createOscillator();
+    const gain = ctx.createGain();
+    osc.type = "sine";
+    osc.frequency.value = 880;
+    osc.connect(gain);
+    gain.connect(ctx.destination);
+    gain.gain.setValueAtTime(0.35, ctx.currentTime);
+    gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.8);
+    osc.start();
+    osc.stop(ctx.currentTime + 0.8);
+  } catch (e) {}
+}
+
+function notifyNewOrder(order) {
+  beep();
+  const total = Number(order.totalPrice || 0).toFixed(2);
+  const text = `🔔 طلب جديد من ${order.customerName || ""} - ${order.phone || ""} - الإجمالي ${total} ر.س`;
+  msg(text, true);
+  if ("Notification" in window && Notification.permission === "granted") {
+    new Notification("طلب جديد - دلة الكيف", {
+      body: `${order.customerName}\n${order.phone}\n${order.address}\nالإجمالي: ${total} ر.س`
+    });
+  }
+  loadOrders();
+}
+
+try {
+  client.subscribe(
+    `tablesdb.${C.databaseId}.tables.${C.ordersTableId}.rows`,
+    (response) => {
+      const events = (response.events || []).join(" ");
+      if (events.includes(".create")) {
+        notifyNewOrder(response.payload);
+      }
+    }
+  );
+} catch (e) {
+  console.warn("Realtime error:", e);
+}
+
+  session();
 })();
