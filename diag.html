@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<body style="padding:15px;font-family:sans-serif;font-size:14px;line-height:1.6">
+<h3>تشخيص المتجر</h3>
+<pre id="out" style="white-space:pre-wrap;background:#f4f4f4;padding:10px;border-radius:6px"></pre>
+<script src="https://cdn.jsdelivr.net/npm/appwrite"></script>
+<script>
+const out = document.getElementById('out');
+const log = s => { out.textContent += s + "\n"; };
+window.onerror = m => log("❌ JS Error: " + m);
+(async () => {
+  log("1) المكتبة: " + (typeof Appwrite !== 'undefined' ? "✅ تحملت" : "❌ لم تتحمل"));
+  log("   TablesDB: " + (typeof Appwrite !== 'undefined' ? typeof Appwrite.TablesDB : "لا يوجد"));
+
+  try {
+    const txt = await (await fetch('config.js')).text();
+    log("\n2) محتوى config.js:\n" + txt);
+    try { new Function(txt)(); } catch(e) { log("❌ خطأ داخل config.js: " + e.message); }
+    log("   STORE_CONFIG: " + (typeof window.STORE_CONFIG !== 'undefined' ? "✅ موجود" : "❌ غير موجود"));
+    if (window.STORE_CONFIG) {
+      log("   endpoint: " + window.STORE_CONFIG.endpoint);
+      log("   projectId: " + window.STORE_CONFIG.projectId);
+    }
+  } catch(e) { log("❌ فشل جلب config.js: " + e.message); }
+
+  try {
+    const html = await (await fetch('index.html')).text();
+    const matches = html.match(/<script[^>]*src=[^>]*>/g);
+    log("\n3) وسوم script في index.html:\n" + (matches ? matches.join("\n") : "لا يوجد"));
+  } catch(e) { log("❌ فشل جلب index.html: " + e.message); }
+
+  if (window.STORE_CONFIG && typeof Appwrite !== 'undefined' && Appwrite.TablesDB) {
+    try {
+      const c = new Appwrite.Client().setEndpoint(window.STORE_CONFIG.endpoint).setProject(window.STORE_CONFIG.projectId);
+      const db = new Appwrite.TablesDB(c);
+      const r = await db.listRows({ databaseId: window.STORE_CONFIG.databaseId, tableId: window.STORE_CONFIG.productsTableId });
+      log("\n4) جلب المنتجات: ✅ نجح (" + (r.rows ? r.rows.length : 0) + " منتج)");
+    } catch(e) {
+      log("\n4) جلب المنتجات: ❌ فشل: " + e.message);
+    }
+  }
+})();
+</script>
+</body></html>
