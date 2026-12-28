@@ -1,0 +1,109 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>نسخة احتياطية - دلة الكيف</title>
+<style>
+body{font-family:sans-serif;padding:15px;line-height:1.6;background:#f7f2e9}
+button{padding:12px 18px;margin:8px 0;background:#38251d;color:#fff;border:0;border-radius:5px;font-weight:bold}
+input{width:100%;padding:10px;margin:5px 0;border:1px solid #ccc;border-radius:4px;box-sizing:border-box}
+pre{white-space:pre-wrap;background:#fff;padding:10px;border-radius:6px;font-size:11px;border:1px solid #eee}
+</style>
+</head>
+<body>
+<h2>نسخة احتياطية لبيانات المتجر</h2>
+<div id="loginBox">
+  <label>البريد الإلكتروني</label>
+  <input id="email" value="alkyyf@gmail.com">
+  <label>كلمة المرور</label>
+  <input id="pass" type="password">
+  <button id="loginBtn">تسجيل الدخول</button>
+</div>
+<div id="actions" style="display:none">
+  <button id="backupBtn">تصدير النسخة الاحتياطية (تنزيل JSON)</button>
+</div>
+<pre id="out">لم يبدأ التصدير بعد...</pre>
+
+<script src="https://cdn.jsdelivr.net/npm/appwrite"></script>
+<script src="config.js"></script>
+<script>
+const C = window.STORE_CONFIG;
+const client = new Appwrite.Client().setEndpoint(C.endpoint).setProject(C.projectId);
+const account = new Appwrite.Account(client);
+const db = new Appwrite.TablesDB(client);
+const storage = new Appwrite.Storage(client);
+const out = document.getElementById('out');
+
+document.getElementById('loginBtn').onclick = async () => {
+  out.textContent = "جارٍ تسجيل الدخول...";
+  try {
+    await account.createEmailPasswordSession(
+      document.getElementById('email').value.trim(),
+      document.getElementById('pass').value
+    );
+    document.getElementById('loginBox').style.display = 'none';
+    document.getElementById('actions').style.display = 'block';
+    out.textContent = "✅ تم تسجيل الدخول. اضغط زر تصدير النسخة الاحتياطية.";
+  } catch (e) {
+    out.textContent = "❌ فشل تسجيل الدخول: " + (e.message || e);
+  }
+};
+
+document.getElementById('backupBtn').onclick = async () => {
+  out.textContent = "جارٍ التصدير...";
+  const backup = {
+    exportedAt: new Date().toISOString(),
+    projectId: C.projectId,
+    databaseId: C.databaseId,
+    products: [],
+    orders: [],
+    orderItems: [],
+    bucketFiles: []
+  };
+  let report = "";
+  try {
+    const p = await db.listRows({ databaseId: C.databaseId, tableId: C.productsTableId, queries: [Appwrite.Query.limit(100)] });
+    backup.products = p.rows || [];
+    report += "✅ المنتجات: " + backup.products.length + "\n";
+
+    try {
+      const o = await db.listRows({ databaseId: C.databaseId, tableId: C.ordersTableId, queries: [Appwrite.Query.limit(100)] });
+      backup.orders = o.rows || [];
+      report += "✅ الطلبات: " + backup.orders.length + "\n";
+    } catch (e) { report += "⚠️ الطلبات: " + e.message + "\n"; }
+
+    try {
+      const oi = await db.listRows({ databaseId: C.databaseId, tableId: C.orderItemsTableId, queries: [Appwrite.Query.limit(100)] });
+      backup.orderItems = oi.rows || [];
+      report += "✅ عناصر الطلبات: " + backup.orderItems.length + "\n";
+    } catch (e) { report += "⚠️ عناصر الطلبات: " + e.message + "\n"; }
+
+    try {
+      const f = await storage.listFiles({ bucketId: C.bucketId, queries: [Appwrite.Query.limit(100)] });
+      backup.bucketFiles = (f.files || []).map(x => ({
+        id: x.$id,
+        name: x.name,
+        size: x.sizeOriginal,
+        url: storage.getFileView(C.bucketId, x.$id).toString()
+      }));
+      report += "✅ ملفات الصور: " + backup.bucketFiles.length + "\n";
+    } catch (e) { report += "⚠️ ملفات الصور: " + e.message + "\n"; }
+
+    const json = JSON.stringify(backup, null, 2);
+    out.textContent = report + "\n" + json;
+
+    const blob = new Blob([json], { type: 'application/json' });
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = 'dallah-backup-' + new Date().toISOString().slice(0,10) + '.json';
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+  } catch (e) {
+    out.textContent = report + "\n❌ خطأ: " + (e.message || e);
+  }
+};
+</script>
+</body>
+</html>
