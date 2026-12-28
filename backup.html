@@ -13,7 +13,7 @@ pre{white-space:pre-wrap;background:#fff;padding:10px;border-radius:6px;font-siz
 </head>
 <body>
 <h2>نسخة احتياطية لبيانات المتجر</h2>
-<div id="loginBox">
+<div id="loginBox" style="display:none">
   <label>البريد الإلكتروني</label>
   <input id="email" value="alkyyf@gmail.com">
   <label>كلمة المرور</label>
@@ -23,7 +23,7 @@ pre{white-space:pre-wrap;background:#fff;padding:10px;border-radius:6px;font-siz
 <div id="actions" style="display:none">
   <button id="backupBtn">تصدير النسخة الاحتياطية (تنزيل JSON)</button>
 </div>
-<pre id="out">لم يبدأ التصدير بعد...</pre>
+<pre id="out">جارٍ فحص الجلسة...</pre>
 
 <script src="https://cdn.jsdelivr.net/npm/appwrite"></script>
 <script src="config.js"></script>
@@ -35,6 +35,19 @@ const db = new Appwrite.TablesDB(client);
 const storage = new Appwrite.Storage(client);
 const out = document.getElementById('out');
 
+async function checkSession() {
+  try {
+    await account.get();
+    document.getElementById('loginBox').style.display = 'none';
+    document.getElementById('actions').style.display = 'block';
+    out.textContent = "✅ الجلسة محفوظة. اضغط زر تصدير النسخة الاحتياطية.";
+  } catch (e) {
+    document.getElementById('loginBox').style.display = 'block';
+    document.getElementById('actions').style.display = 'none';
+    out.textContent = "يرجى تسجيل الدخول.";
+  }
+}
+
 document.getElementById('loginBtn').onclick = async () => {
   out.textContent = "جارٍ تسجيل الدخول...";
   try {
@@ -42,9 +55,7 @@ document.getElementById('loginBtn').onclick = async () => {
       document.getElementById('email').value.trim(),
       document.getElementById('pass').value
     );
-    document.getElementById('loginBox').style.display = 'none';
-    document.getElementById('actions').style.display = 'block';
-    out.textContent = "✅ تم تسجيل الدخول. اضغط زر تصدير النسخة الاحتياطية.";
+    await checkSession();
   } catch (e) {
     out.textContent = "❌ فشل تسجيل الدخول: " + (e.message || e);
   }
@@ -104,6 +115,8 @@ document.getElementById('backupBtn').onclick = async () => {
     out.textContent = report + "\n❌ خطأ: " + (e.message || e);
   }
 };
+
+checkSession();
 </script>
 </body>
 </html>
