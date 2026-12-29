@@ -3,6 +3,7 @@
 const C = window.STORE_CONFIG;
 const client = new Appwrite.Client().setEndpoint(C.endpoint).setProject(C.projectId);
 const db = new Appwrite.TablesDB(client);
+const functions = new Appwrite.Functions(client);
 let products=[], cart=[], filter="الكل", busy=false;
 const $=id=>document.getElementById(id);
 const money=n=>`${Number(n||0).toFixed(2).replace(/\.00$/,"")} ر.س`;
@@ -20,7 +21,7 @@ function renderProducts(list=products){
 async function loadProducts(){
  try{
   const r=await db.listRows({databaseId:C.databaseId,tableId:C.productsTableId,queries:[Appwrite.Query.limit(100)]});
-  products=(r.rows||[]).map(x=>({id:x.$id,name:x.name||"منتج",category:x.category||"أخرى",description:x.description||"",price:Number(x.price||0),weight:x.weight||"",image:x.imageUrl||"",stock:Number(x.stock??0)})).filter(x=>x.stock>0);
+  products=(r.rows||[]).map(x=>({id:x.$id,name:x.name||"منتج",category:x.category||"أخرى",description:x.description||"",price:Number(x.price||0),weight:x.weight||"",image:x.imageUrl||"",stock:Number(x.stock??0)})).filter(x=>x.stock>0 && x.isAvailable!==false);
   let saved=[];try{saved=JSON.parse(localStorage.getItem("dk_cart")||"[]")}catch{}
   cart=saved.map(s=>{const p=products.find(x=>x.id===s.id);return p?{...p,qty:Math.min(Math.max(1,Number(s.qty)||1),p.stock)}:null}).filter(Boolean);
   renderCart();persist();renderProducts();
@@ -46,11 +47,25 @@ $("checkoutForm").onsubmit=async e=>{
  busy=true;const btn=$("confirmOrderBtn");btn.disabled=true;btn.textContent="جارٍ تجهيز الطلب...";
  const total=cart.reduce((s,x)=>s+x.price*x.qty,0), ref="DK-"+Date.now();let savedId="";
  try{
-  // هذا التسجيل من المتصفح يحتاج ضبط صلاحيات إنشاء الصفوف في Appwrite.
-  const row=await db.createRow({databaseId:C.databaseId,tableId:C.ordersTableId,rowId:Appwrite.ID.unique(),data:{customerName:name,phone,address,totalPrice:Number(total.toFixed(2)),status:"جديد"}});
-  savedId=row.$id;
-  for(const item of cart)await db.createRow({databaseId:C.databaseId,tableId:C.orderItemsTableId,rowId:Appwrite.ID.unique(),data:{orderId:savedId,productId:item.id,productName:item.name.slice(0,100),quantity:item.qty,price:item.price,subtotal:Number((item.price*item.qty).toFixed(2))}});
- }catch(err){console.error("Order save:",err);toast("تعذر تسجيل الطلب في قاعدة البيانات؛ سيتم فتح واتساب فقط")}
+  const execution = await functions.createExecution({
+    functionId: "6b32edbd002aa0fbab15",
+    body: JSON.stringify({
+      customerName: name,
+      phone: phone,
+      address: address,
+      items: cart.map(x => ({ productId: x.id, quantity: x.qty }))
+    }),
+    async: false
+  });
+  const resData = JSON.parse(execution.responseBody || "{}");
+  if (!resData.success) throw new Error(resData.error || "تعذر حفظ الطلب");
+  savedId = resData.orderId;
+ }catch(err){
+  console.error("Order save:",err);
+  toast(err.message || "تعذر تسجيل الطلب؛ حاول مرة أخرى");
+  btn.disabled=false; btn.textContent="تأكيد الطلب عبر واتساب"; busy=false;
+  return;
+ }
  const lines=cart.map(x=>`• ${x.name} × ${x.qty} = ${money(x.price*x.qty)}`).join("\n");
  const msg=`السلام عليكم، أود طلب المنتجات التالية من دلة الكيف السعودي:\nرقم الطلب: ${ref}${savedId?`\nمرجع النظام: ${savedId}`:""}\nالاسم: ${name}\nالجوال: ${phone}\nالعنوان: ${address}\n${lines}\nالإجمالي: ${money(total)}`;
  const url=`https://wa.me/${C.whatsappNumber}?text=${encodeURIComponent(msg)}`;
